@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>تدقيق CQERP — الكود والبنية المعمارية</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B0D12;
+    --panel:#12151C;
+    --panel-2:#171B24;
+    --line:#252B37;
+    --line-soft:#1C212B;
+    --ink:#E7E9EE;
+    --muted:#8A93A6;
+    --muted-2:#5D6576;
+    --crit:#EF5B4E;
+    --crit-bg:rgba(239,91,78,0.10);
+    --warn:#E3A83B;
+    --warn-bg:rgba(227,168,59,0.10);
+    --good:#4FB07A;
+    --good-bg:rgba(79,176,122,0.10);
+    --accent:#4FC3D9;
+    --accent-bg:rgba(79,195,217,0.10);
+  }
+  *{scroll-behavior:smooth;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'IBM Plex Sans Arabic','IBM Plex Mono',sans-serif;
+  }
+  .mono{font-family:'IBM Plex Mono',monospace; direction:ltr; unicode-bidi:isolate;}
+  .en{direction:ltr; unicode-bidi:isolate; font-family:'IBM Plex Mono',monospace;}
+  .bg-noise{
+    background-image: radial-gradient(circle at 15% 10%, rgba(79,195,217,0.06), transparent 40%),
+                       radial-gradient(circle at 85% 0%, rgba(239,91,78,0.05), transparent 35%);
+  }
+  .card{background:var(--panel); border:1px solid var(--line);}
+  .card-2{background:var(--panel-2); border:1px solid var(--line);}
+  ::-webkit-scrollbar{width:8px; height:8px;}
+  ::-webkit-scrollbar-track{background:var(--bg);}
+  ::-webkit-scrollbar-thumb{background:var(--line); border-radius:4px;}
+
+  .badge{
+    display:inline-flex; align-items:center; gap:6px;
+    font-size:11px; font-weight:600; letter-spacing:.02em;
+    padding:3px 9px; border-radius:4px; white-space:nowrap;
+    font-family:'IBM Plex Sans Arabic',sans-serif;
+  }
+  .badge-crit{color:var(--crit); background:var(--crit-bg); border:1px solid rgba(239,91,78,0.3);}
+  .badge-warn{color:var(--warn); background:var(--warn-bg); border:1px solid rgba(227,168,59,0.3);}
+  .badge-good{color:var(--good); background:var(--good-bg); border:1px solid rgba(79,176,122,0.3);}
+  .badge-neutral{color:var(--accent); background:var(--accent-bg); border:1px solid rgba(79,195,217,0.3);}
+
+  .dot{width:7px; height:7px; border-radius:50%; flex:none;}
+  .dot-crit{background:var(--crit); box-shadow:0 0 8px rgba(239,91,78,0.6);}
+  .dot-warn{background:var(--warn); box-shadow:0 0 8px rgba(227,168,59,0.5);}
+  .dot-good{background:var(--good); box-shadow:0 0 8px rgba(79,176,122,0.5);}
+
+  .navlink{color:var(--muted); font-size:13.5px; padding:7px 10px; border-radius:6px; display:block; border-right:2px solid transparent; transition:.15s;}
+  .navlink:hover{color:var(--ink); background:var(--panel-2);}
+  .navlink.active{color:var(--accent); border-color:var(--accent); background:var(--accent-bg);}
+
+  .file-chip{
+    font-family:'IBM Plex Mono',monospace; direction:ltr; unicode-bidi:isolate; display:inline-block;
+    font-size:11.5px; color:#B7D8E0; background:#0E1620; border:1px solid #1F3540;
+    padding:1px 7px; border-radius:4px;
+  }
+  .code-block{
+    background:#0A0C10; border:1px solid var(--line);
+    font-family:'IBM Plex Mono',monospace; direction:ltr; unicode-bidi:isolate;
+    font-size:12.5px; line-height:1.65; color:#B9C4D4; white-space:pre; overflow-x:auto;
+  }
+  .row-line{border-bottom:1px solid var(--line-soft);}
+  .row-line:last-child{border-bottom:none;}
+
+  .gauge-track{stroke:#1C212B;}
+  .gauge-fill{stroke:var(--warn); stroke-linecap:round; transform-origin:center; transform:rotate(-90deg);}
+
+  section[id]{scroll-margin-top:24px;}
+
+  @media (max-width: 1023px){
+    .sidebar{display:none;}
+  }
+</style>
+</head>
+<body class="bg-noise min-h-screen">
+
+<!-- MOBILE TOP BAR -->
+<div class="lg:hidden sticky top-0 z-40 backdrop-blur bg-[#0B0D12]/90 border-b" style="border-color:var(--line);">
+  <div class="flex items-center justify-between px-4 py-3">
+    <div class="flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full" style="background:var(--warn);"></span>
+      <span class="font-semibold text-sm">تدقيق CQERP</span>
+    </div>
+    <span class="mono text-xs" style="color:var(--muted);">5.5<span style="color:var(--muted-2)">/10</span></span>
+  </div>
+</div>
+
+<div class="flex max-w-[1400px] mx-auto">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar w-[260px] flex-none sticky top-0 h-screen overflow-y-auto py-8 px-4 border-l" style="border-color:var(--line);">
+    <div class="mb-8 px-2">
+      <div class="flex items-center gap-2 mb-1">
+        <div class="w-2.5 h-2.5 rounded-sm" style="background:var(--warn);"></div>
+        <span class="font-bold text-[15px]">تدقيق CQERP</span>
+      </div>
+      <p class="text-xs mono" style="color:var(--muted-2);">code &amp; architecture audit</p>
+    </div>
+
+    <nav class="space-y-1">
+      <a href="#exec" class="navlink">الملخص التنفيذي</a>
+      <a href="#top5" class="navlink">أخطر ٥ مشاكل</a>
+      <a href="#quickwins" class="navlink">إصلاحات سريعة</a>
+      <div class="pt-4 pb-1 px-2 text-[11px] tracking-wide" style="color:var(--muted-2);">الجزء الثاني — تفصيل الملفات</div>
+      <a href="#naming" class="navlink">تسمية الملفات والمجلدات</a>
+      <a href="#srp" class="navlink">مبدأ المسؤولية الواحدة</a>
+      <a href="#structure" class="navlink">هيكل المشروع</a>
+      <a href="#dry" class="navlink">تكرار الكود (DRY)</a>
+      <a href="#coupling" class="navlink">الترابط بين الوحدات</a>
+      <a href="#errors" class="navlink">معالجة الأخطاء</a>
+      <a href="#types" class="navlink">سلامة الأنواع</a>
+      <a href="#testing" class="navlink">الاختبارات</a>
+      <a href="#config" class="navlink">الإعدادات والبيئة</a>
+      <a href="#comments" class="navlink">التوثيق والتعليقات</a>
+      <a href="#security" class="navlink">الأمان</a>
+      <a href="#perf" class="navlink">الأداء وقابلية التوسع</a>
+      <div class="pt-4 pb-1 px-2 text-[11px] tracking-wide" style="color:var(--muted-2);">الجزء الثالث والرابع</div>
+      <a href="#roadmap" class="navlink">خارطة طريق الإصلاح</a>
+      <a href="#target" class="navlink">البنية المستهدفة</a>
+    </nav>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="flex-1 min-w-0 px-5 sm:px-10 py-10 lg:py-14">
+
+    <!-- HERO -->
+    <section id="exec" class="mb-16">
+      <div class="flex items-center gap-2 mb-5">
+        <span class="badge badge-warn">تدقيق حي — ٢٠٢٦/٠٨/١٩</span>
+        <span class="badge badge-neutral en">CQERP</span>
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-bold leading-tight mb-3">تدقيق شامل للكود<br class="sm:hidden"> والبنية المعمارية</h1>
+      <p class="max-w-xl leading-7" style="color:var(--muted);">
+        المشروع يعمل ويُشحن للعملاء، لكنه يحمل ديونًا معمارية واضحة من هجرة غير مكتملة من
+        <span class="en">Express</span> إلى <span class="en">NestJS</span>. هيكلة الوحدات منطقية، لكن مجلد
+        <span class="file-chip">lib/</span> تحوّل إلى طبقة خدمات موازية تعمل خارج نظام حقن الاعتماديات، ما يخلق ترابطًا خفيًا بين الطبقات، واستخدامًا مزدوجًا لعميل <span class="en">Prisma</span>، ومسارات كود يصعب اختبارها.
+      </p>
+
+      <div class="grid sm:grid-cols-[220px_1fr] gap-8 mt-10 items-center">
+        <!-- gauge -->
+        <div class="relative w-[190px] h-[190px] mx-auto sm:mx-0">
+          <svg width="190" height="190" viewBox="0 0 190 190">
+            <circle cx="95" cy="95" r="82" fill="none" stroke-width="12" class="gauge-track"/>
+            <circle cx="95" cy="95" r="82" fill="none" stroke-width="12" class="gauge-fill"
+              stroke-dasharray="515.2" stroke-dashoffset="231.8"/>
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center">
+            <span class="text-4xl font-bold mono">5.5</span>
+            <span class="text-xs mono" style="color:var(--muted-2);">/ 10</span>
+            <span class="text-[11px] mt-1" style="color:var(--muted);">درجة الصحة العامة</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div class="card rounded-lg p-4">
+            <div class="text-2xl font-bold" style="color:var(--crit);">٥</div>
+            <div class="text-xs mt-1" style="color:var(--muted);">مشاكل حرجة كبرى</div>
+          </div>
+          <div class="card rounded-lg p-4">
+            <div class="text-2xl font-bold mono">70%</div>
+            <div class="text-xs mt-1" style="color:var(--muted);">تقدّم الهجرة إلى <span class="en">NestJS</span></div>
+          </div>
+          <div class="card rounded-lg p-4">
+            <div class="text-2xl font-bold mono">36</div>
+            <div class="text-xs mt-1" style="color:var(--muted);">ملف يستخدم <span class="en">Prisma</span> singleton مباشرة</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TOP 5 -->
+    <section id="top5" class="mb-16">
+      <h2 class="text-xl font-bold mb-1">أخطر ٥ مشاكل</h2>
+      <p class="text-sm mb-6" style="color:var(--muted);">مرتّبة حسب الأثر على قابلية الاختبار والصيانة</p>
+
+      <div class="space-y-3">
+
+        <div class="card rounded-lg p-5">
+          <div class="flex items-start justify-between gap-4 mb-2">
+            <div class="flex items-center gap-2">
+              <span class="badge badge-crit">حرج</span>
+              <h3 class="font-semibold">عميل <span class="en">Prisma</span> مزدوج</h3>
+            </div>
+          </div>
+          <p class="text-sm leading-6" style="color:var(--muted);">
+            <span class="file-chip">lib/prisma.ts</span> (نمط singleton) يتعايش مع
+            <span class="file-chip">database/PrismaService</span> (قابل للحقن)؛ ٣٦ ملفًا في <span class="file-chip">lib/</span> تستخدم الـ singleton.
+          </p>
+          <p class="text-xs mt-2" style="color:var(--muted-2);">الأثر: يعطّل قابلية الاختبار، يخلق ترابطًا خفيًا، ويمنع إدارة دورة حياة الاتصال بشكل صحيح.</p>
+        </div>
+
+        <div class="card rounded-lg p-5">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="badge badge-crit">حرج</span>
+            <h3 class="font-semibold">خدمات ضخمة (God Services)</h3>
+          </div>
+          <p class="text-sm leading-6" style="color:var(--muted);">
+            <span class="file-chip">cashboxes.service.ts</span> (1442 سطر)،
+            <span class="file-chip">team.service.ts</span> (1161 سطر)،
+            <span class="file-chip">sales.service.ts</span> (1120 سطر)،
+            <span class="file-chip">products.service.ts</span> (+700 سطر).
+          </p>
+          <p class="text-xs mt-2" style="color:var(--muted-2);">الأثر: مخالفة لمبدأ SRP، صعبة الاختبار، عرضة لتعارضات الدمج (merge conflicts)، وعبء إدراكي كبير.</p>
+        </div>
+
+        <div class="card rounded-lg p-5">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="badge badge-crit">حرج</span>
+            <h3 class="font-semibold">مجلد <span class="en">lib/</span> كطبقة خدمات موازية (ظلّية)</h3>
+          </div>
+          <p class="text-sm leading-6" style="color:var(--muted);">
+            +٣٥ ملفًا (نحو ٥٧٠٠+ سطر) تحتوي منطق نطاق العمل، قواعد العمل، وعمليات قاعدة البيانات خارج نظام حقن الاعتماديات في <span class="en">NestJS</span>.
+          </p>
+          <p class="text-xs mt-2" style="color:var(--muted-2);">الأثر: غير قابلة للحقن أو المحاكاة (mock)، تتجاوز دورة حياة <span class="en">NestJS</span>، وتستورد <span class="en">ApiError</span> من <span class="file-chip">middleware/</span>.</p>
+        </div>
+
+        <div class="card rounded-lg p-5">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="badge badge-warn">تحذير</span>
+            <h3 class="font-semibold">وسيط (middleware) قديم يتعايش مع حراس <span class="en">NestJS</span></h3>
+          </div>
+          <p class="text-sm leading-6" style="color:var(--muted);">
+            <span class="file-chip">middleware/</span> بنمط <span class="en">Express</span> + <span class="file-chip">common/guards/</span> بنمط <span class="en">NestJS</span> +
+            <span class="en">TenantAuthGuard</span> يغلّف الكود القديم عبر محوّل <span class="en">runLegacyMiddleware</span>.
+          </p>
+          <p class="text-xs mt-2" style="color:var(--muted-2);">الأثر: غموض معماري، عبء صيانة، وارتباك للمساهمين الجدد.</p>
+        </div>
+
+        <div class="card rounded-lg p-5">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="badge badge-warn">تحذير</span>
+            <h3 class="font-semibold">تضارب في تسمية الوحدات</h3>
+          </div>
+          <p class="text-sm leading-6" style="color:var(--muted);">
+            <span class="file-chip">modules/inventories/</span> مقابل <span class="file-chip">modules/inventory/</span> (كلاهما موجود بغرض مختلف)، وكذلك <span class="en">cashboxes</span> في الخلفية مقابل <span class="en">cashbox</span> في مجلد الواجهة الأمامية.
+          </p>
+          <p class="text-xs mt-2" style="color:var(--muted-2);">الأثر: صعوبة في اكتشاف الكود والالتباس حول الوحدة المسؤولة عن ماذا.</p>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- QUICK WINS -->
+    <section id="quickwins" class="mb-16">
+      <h2 class="text-xl font-bold mb-1">إصلاحات سريعة، أثر كبير</h2>
+      <p class="text-sm mb-6" style="color:var(--muted);">يمكن إنجازها خلال يوم إلى يومين</p>
+
+      <div class="card rounded-lg divide-y" style="border-color:var(--line);">
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="dot dot-good mt-2"></span>
+          <p class="text-sm leading-6">توحيد <span class="en">ApiError</span> — نقل تعريف الكلاس من <span class="file-chip">middleware/errorHandler.ts</span> إلى <span class="file-chip">common/exceptions/api.exception.ts</span> (حاليًا مجرد إعادة تصدير). تحديث ٦ مسارات استيراد.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="dot dot-good mt-2"></span>
+          <p class="text-sm leading-6">حذف وحدة <span class="file-chip">infrastructure/prisma/</span> — توفّر رمز <span class="en">PRISMA</span> المكرر مع <span class="en">DatabaseModule</span>، وهي متجاوَزة بالفعل رغم أن <span class="file-chip">app.module.ts</span> يستورد الاثنين.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="dot dot-good mt-2"></span>
+          <p class="text-sm leading-6">إضافة تصديرات مجمّعة (<span class="en">barrel exports</span>) — كثير من الوحدات ينقصها ملف <span class="file-chip">index.ts</span> ما يؤدي لمسارات استيراد عميقة.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="dot dot-good mt-2"></span>
+          <p class="text-sm leading-6">إعادة تسمية <span class="file-chip">modules/inventory/</span> إلى <span class="file-chip">modules/stock-ledger/</span> لفض التشابه مع <span class="file-chip">modules/inventories/</span>.</p>
+        </div>
+        <div class="p-4 flex items-start gap-3">
+          <span class="dot dot-good mt-2"></span>
+          <p class="text-sm leading-6">استخراج أداة ترقيم صفحات (<span class="en">pagination</span>) — نفس نمط <span class="mono text-xs">{ page, pageSize, totalPages: Math.ceil(total/pageSize) }</span> مكرر في +١٥ خدمة.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2.1 NAMING -->
+    <section id="naming" class="mb-14">
+      <h2 class="text-xl font-bold mb-1">تسمية الملفات والمجلدات</h2>
+      <p class="text-sm mb-6" style="color:var(--muted);">٢.١</p>
+      <div class="card rounded-lg divide-y" style="border-color:var(--line);">
+        <div class="row-line p-4">
+          <div class="flex items-center gap-2 mb-2"><span class="badge badge-warn">تحذير</span><span class="file-chip">modules/inventories/</span><span class="text-xs" style="color:var(--muted-2)">مقابل</span><span class="file-chip">modules/inventory/</span></div>
+          <p class="text-sm leading-6" style="color:var(--muted);">وحدتان بأسماء شبه متطابقة. <span class="en">inventories</span> = عمليات المخازن، <span class="en">inventory</span> = سجل حركة المخزون. <span class="text-[color:var(--good)]">الحل:</span> إعادة تسمية <span class="file-chip">inventory/</span> إلى <span class="file-chip">stock-ledger/</span> أو <span class="file-chip">stock-movements/</span>.</p>
+        </div>
+        <div class="row-line p-4">
+          <div class="flex items-center gap-2 mb-2"><span class="badge badge-warn">تحذير</span><span class="file-chip">modules/cashboxes/</span><span class="text-xs" style="color:var(--muted-2)">مقابل</span><span class="file-chip">features/cashbox/</span></div>
+          <p class="text-sm leading-6" style="color:var(--muted);">صيغة جمع غير متسقة عبر الطبقتين. <span class="text-[color:var(--good)]">الحل:</span> توحيد التسمية على <span class="en">cashboxes</span> في الاثنين.</p>
+        </div>
+        <div class="row-line p-4">
+          <div class="flex items-center gap-2 mb-2"><span class="badge badge-good">جيد</span><span class="file-chip">lib/cashboxHandover.ts</span></div>
+          <p class="text-sm leading-6" style="color:var(--muted);">اسم بصيغة <span class="en">camelCase</span> متّسق مع بقية ملفات <span class="en">lib/</span>، لكنه يجب أن يتبع نمط <span class="en">kebab-case</span> المستخدم في تسمية الوحدات. <span class="text-[color:var(--good)]">الحل:</span> النقل إلى <span class="file-chip">cashbox-handover.ts</span>.</p>
+        </div>
+        <div class="row-line p-4">
+          <div class="flex items-center gap-2 mb-2"><span class="badge badge-warn">تحذير</span><span class="file-chip">lib/inventoryStockService.ts</span>، <span class="file-chip">lib/inventoryTransferService.ts</span></div>
+          <p class="text-sm leading-6" style="color:var(--muted);">مسمّاة "<span class="en">Service</span>" لكنها ليست خدمات <span class="en">@Injectable()</span> فعلية في <span class="en">NestJS</span>. <span class="text-[color:var(--good)]">الحل:</span> إعادة التسمية أو الهجرة إلى خدمات <span class="en">NestJS</span> حقيقية.</p>
+        </div>
+        <div class="row-line p-4">
+          <div class="flex items-center gap-2 mb-2"><span class="badge badge-good">جيد</span><span class="file-chip">lib/ensureDefault*.ts</span> (٥ ملفات)</div>
+          <p class="text-sm leading-6" style="color:var(--muted);">تسمية جيدة، لكنها سكربتات تأسيس/بذر (<span class="en">seed/bootstrap</span>) موجودة داخل <span class="en">lib/</span>. <span class="text-[color:var(--good)]">الحل:</span> النقل إلى <span class="file-chip">database/seeds/</span> أو <span class="file-chip">database/bootstrap/</span>.</p>
+        </div>
+        <div class="p-4">
+          <div class="flex items-center gap-2 mb-2"><span class="badge badge-good">جيد</span><span class="file-chip">BarcodeScannerDialog.tsx</span></div>
+          <p class="text-sm leading-6" style="color:var(--muted);">اسم ملف بصيغة <span class="en">PascalCase</span> — مقبول، لكنه يختلط مع <span class="en">kebab-case</span> في نفس المجلدات (مثل <span class="file-chip">error-messages.ts</span>). <span class="text-[color:var(--good)]">الحل:</span> اختيار نمط واحد لكل طبقة.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2.2 SRP -->
+    <section id="srp" class="mb-14">
+      <h2 class="text-xl font-bold mb-1">مبدأ المسؤولية الواحدة (SRP)</h2>
+      <p class="text-sm mb-6" style="color:var(--muted);">٢.٢</p>
+
+      <h3 class="text-sm font-semibold mb-3 flex items-center gap-2"><span class="dot dot-crit"></span>خدمات ضخمة يجب تقسيمها</h3>
+      <div class="card rounded-lg divide-y mb-8" style="border-color:var(--line);">
+        <div class="row-line p-4 flex flex-wrap items-center gap-3">
+          <span class="file-chip">cashboxes.service.ts</span><span class="text-xs mono" style="color:var(--muted-2)">1442 سطر</span>
+          <span class="text-xs" style="color:var(--muted);">→ يُقسّم إلى <span class="en">CashboxCrudService, CashboxMovementService, CashboxTransferService, CashboxConversionService, HandoverService</span></span>
+        </div>
+        <div class="row-line p-4 flex flex-wrap items-center gap-3">
+          <span class="file-chip">team.service.ts</span><span class="text-xs mono" style="color:var(--muted-2)">1161 سطر</span>
+          <span class="text-xs" style="color:var(--muted);">→ <span class="en">EmployeeCrudService, EmployeeAccessService, SalaryService</span></span>
+        </div>
+        <div class="row-line p-4 flex flex-wrap items-center gap-3">
+          <span class="file-chip">sales.service.ts</span><span class="text-xs mono" style="color:var(--muted-2)">1120 سطر</span>
+          <span class="text-xs" style="color:var(--muted);">→ <span class="en">SaleCrudService, QuickSaleService, SalePaymentService, SaleReturnService, SaleReportService</span></span>
+        </div>
+        <div class="row-line p-4 flex flex-wrap items-center gap-3">
+          <span class="file-chip">products.service.ts</span><span class="text-xs mono" style="color:var(--muted-2)">700 سطر</span>
+          <span class="text-xs" style="color:var(--muted);">→ <span class="en">ProductCrudService, ProductRefillService, VoiceProductService</span></span>
+        </div>
+        <div class="p-4 flex flex-wrap items-center gap-3">
+          <span class="file-chip">inventories.service.ts</span><span class="text-xs mono" style="color:var(--muted-2)">689 سطر</span>
+          <span class="text-xs" style="color:var(--muted);">→ <span class="en">InventoryCrudService, InventoryTransferService, InventoryReportService</span></span>
+        </div>
+      </div>
+
+      <h3 class="text-sm font-semibold mb-3 flex items-center gap-2"><span class="dot dot-crit"></span>مجلد <span class="en">lib/</span> — طبقة خدمات ظلّية</h3>
+      <p class="text-xs mb-3" style="color:var(--muted-2);">٣٦ ملفًا تستورد الـ <span class="en">prisma</span> singleton مباشرة وتنفّذ عمليات قاعدة بيانات ومنطق عمل ومعالجة أخطاء خارج نظام حقن الاعتماديات:</p>
+      <div class="card rounded-lg divide-y" style="border-color:var(--line);">
+        <div class="row-line p-4 flex flex-wrap items-center gap-3">
+          <span class="file-chip">inventoryTransferService.ts</span><span class="text-xs mono" style="color:var(--muted-2)">775</span>
+          <span class="text-xs" style="color:var(--muted);">→ <span class="en">InventoryTransferDomainService</span> (قابلة للحقن)</span>
+        </div>
+        <div class="row-line p-4 flex flex-wrap items-center gap-3">
+          <span class="file-chip">adminNotifications.ts</span><span class="text-xs mono" style="color:var(--muted-2)">722</span>
+          <span class="text-xs" style="color:var(--muted);">→ <span class="en">AdminNotificationService</span> (قابلة للحقن)</span>
+        </div>
+        <div class="row-line p-4 flex flex-wrap items-center gap-3">
+          <span class="file-chip">cashboxHandover.ts</span><span class="text-xs mono" style="color:var(--muted-2)">514</span>
+          <span class="text-xs" style="color:var(--muted);">→ <span class="en">HandoverDomainService</span></span>
+        </div>
+        <div class="row-line p-4 flex flex-wrap items-center gap-3">
+          <span class="file-chip">cashbox.ts</span><span class="text-xs mono" style="color:var(--muted-2)">361</span>
+          <span class="text-xs" style="color:var(--muted);">→ <span class="en">CashboxDomainService</span></span>
+        </div>
+        <div class="row-line p-4 flex flex-wrap items-center gap-3">
+          <span class="file-chip">purchaseInvoiceService.ts</span><span class="text-xs mono" style="color:var(--muted-2)">320</span>
+          <span class="text-xs" style="color:var(--muted);">→ <span class="en">PurchaseInvoiceDomainService</span></span>
+        </div>
+        <div class="row-line p-4 flex flex-wrap items-center gap-3">
+          <span class="file-chip">activityLog.ts</span><span class="text-xs mono" style="color:var(--muted-2)">295</span>
+          <span class="text-xs" style="color:var(--muted);">هُوجرت جزئيًا بالفعل → <span class="en">ActivityLogService</span>، لكن نسخة <span class="en">lib</span> ما زالت مستخدمة من كود لم يُهاجَر بعد</span>
+        </div>
+        <div class="p-4 flex flex-wrap items-center gap-3">
+          <span class="file-chip">inventoryStockService.ts</span><span class="text-xs mono" style="color:var(--muted-2)">289</span>
+          <span class="text-xs" style="color:var(--muted);">→ <span class="en">StockDomainService</span></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2.3 STRUCTURE -->
+    <section id="structure" class="mb-14">
+      <h2 class="text-xl font-bold mb-1">هيكل المشروع والبنية المعمارية</h2>
+      <p class="text-sm mb-6" style="color:var(--muted);">٢.٣</p>
+
+      <div class="card rounded-lg p-3 mb-3">
+        <p class="text-xs mb-2 px-1" style="color:var(--muted-2);">مخالفة طبقات في الخلفية — الوضع الحالي مقابل المستهدف</p>
+        <div class="code-block rounded p-4 overflow-x-auto">middleware/ (Express)              common/
+├─ errorHandler.ts ──────┐        ├─ exceptions/
+├─ requireAuth.ts        │        ├─ guards/     ← NestJS guards
+├─ requireAdmin.ts       │        ├─ filters/    ← NestJS filters
+└─ checkSectionAccess.ts │        ├─ interceptors/
+                         │        ├─ decorators/
+lib/ (unmanaged)         │        └─ utils/
+├─ cashbox.ts ───────────┘
+│   imports ApiError from         domain/       ← pure domain services
+│   middleware/ (cross-layer!)    ├─ cashbox/
+├─ inventoryStockService.ts       ├─ inventory/
+├─ auth.ts                        └─ ...
+└─ ...36 more files
+
+infrastructure/                   modules/      ← application layer
+└─ prisma/ (legacy symbol)        ├─ sales/
+                                   └─ ...
+database/
+└─ PrismaService                  database/     ← single DB layer
+                                      └─ PrismaService</div>
+      </div>
+
+      <div class="rounded-lg p-4 mb-6" style="background:var(--crit-bg); border:1px solid rgba(239,91,78,0.3);">
+        <p class="text-sm leading-6"><span class="font-semibold" style="color:var(--crit);">ترابط عابر للطبقات:</span> <span class="file-chip">cashbox.ts</span> يستورد <span class="en">ApiError</span> من <span class="file-chip">../middleware/errorHandler.js</span>. نفس الأمر ينطبق على <span class="file-chip">cashboxHandover.ts</span>، <span class="file-chip">cashboxHierarchy.ts</span>، <span class="file-chip">saleLineAllocation.ts</span>، و<span class="file-chip">shopPosCurrencies.ts</span>.</p>
+      </div>
+
+      <div class="card rounded-lg p-5 mb-6">
+        <p class="text-sm font-semibold mb-3">مزوّد <span class="en">Prisma</span> ثلاثي</p>
+        <div class="code-block rounded p-4 mb-3">PrismaModule (infrastructure/prisma) → provides PRISMA symbol (legacy)
+DatabaseModule (database/)           → provides PrismaService   (new)
+lib/prisma.ts                        → provides `prisma` singleton (oldest)</div>
+        <p class="text-sm leading-6" style="color:var(--muted);">الثلاثة مستوردة معًا في <span class="file-chip">app.module.ts</span>. يجب حذف <span class="en">PrismaModule</span>.</p>
+      </div>
+
+      <h3 class="text-sm font-semibold mb-3">بنية الواجهة الأمامية</h3>
+      <p class="text-xs mb-3" style="color:var(--muted-2);">هيكلة معقولة بتأثير <span class="en">Feature-Sliced Design</span>، لكن بها ثغرات:</p>
+      <div class="card rounded-lg divide-y" style="border-color:var(--line);">
+        <div class="row-line p-4">
+          <div class="flex items-center gap-2 mb-1"><span class="badge badge-warn">تحذير</span><span class="file-chip">AppRouter.tsx</span> <span class="text-xs mono" style="color:var(--muted-2)">267 سطر</span></div>
+          <p class="text-sm leading-6" style="color:var(--muted);">كل الاستيرادات الكسولة (<span class="en">lazy</span>) وتعريفات المسارات في ملف واحد؛ يجب تقسيمه إلى <span class="file-chip">admin.routes.tsx</span>، <span class="file-chip">tenant.routes.tsx</span>.</p>
+        </div>
+        <div class="row-line p-4">
+          <div class="flex items-center gap-2 mb-1"><span class="badge badge-warn">تحذير</span>ملف <span class="file-chip">api-client.ts</span> بحجم ١٣٨ كيلوبايت</div>
+          <p class="text-sm leading-6" style="color:var(--muted);">مولَّد تلقائيًا لكنه مُثبَّت في المستودع (<span class="en">committed</span>) بدل أن يُقسَّم لكل ميزة. كامل سطح الـ API مستورد بشكل عام.</p>
+        </div>
+        <div class="row-line p-4">
+          <div class="flex items-center gap-2 mb-1"><span class="badge badge-warn">تحذير</span>لا توجد خطافات (<span class="en">hooks</span>) خاصة بكل ميزة</div>
+          <p class="text-sm leading-6" style="color:var(--muted);">الميزات لا تعرّف خطافات استعلام خاصة بها — استدعاءات الـ API مضمّنة داخل المكوّنات مباشرة.</p>
+        </div>
+        <div class="p-4">
+          <div class="flex items-center gap-2 mb-1"><span class="badge badge-good">جيد</span><span class="file-chip">shared/types/</span> بملف واحد فقط</div>
+          <p class="text-sm leading-6" style="color:var(--muted);"><span class="file-chip">admin-notifications.ts</span> — معظم الأنواع تأتي من العقود (<span class="en">contracts</span>)، وهذا جيد، لكن هذا المجلد يبدو زائدًا عن الحاجة.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2.4 DRY -->
+    <section id="dry" class="mb-14">
+      <h2 class="text-xl font-bold mb-1">تكرار الكود (DRY)</h2>
+      <p class="text-sm mb-6" style="color:var(--muted);">٢.٤</p>
+      <div class="card rounded-lg divide-y" style="border-color:var(--line);">
+        <div class="row-line p-4">
+          <p class="text-xs mono mb-1" style="color:#B7D8E0;">{ page, pageSize, totalPages: Math.ceil(total/pageSize) }</p>
+          <p class="text-sm" style="color:var(--muted);">مكرر في +١٥ تابع <span class="en">.list()</span> عبر الخدمات. <span class="text-[color:var(--good)]">الحل:</span> استخراج أداة <span class="en">paginateResult(items, total, page, pageSize)</span>.</p>
+        </div>
+        <div class="row-line p-4">
+          <p class="text-xs mono mb-1" style="color:#B7D8E0;">if (dto.startDate) { createdAt.gte = new Date(…) }</p>
+          <p class="text-sm" style="color:var(--muted);">تحليل نطاق التاريخ مكرر في كل خدمة بها فلاتر تاريخ. <span class="text-[color:var(--good)]">الحل:</span> استخراج أداة <span class="en">buildDateRange(from, to)</span>.</p>
+        </div>
+        <div class="row-line p-4">
+          <p class="text-xs mono mb-1" style="color:#B7D8E0;">assertReadable() / assertVisible()</p>
+          <p class="text-sm" style="color:var(--muted);">في <span class="file-chip">inventories.service.ts</span> و<span class="file-chip">cashboxes.service.ts</span> ووحدات أخرى. <span class="text-[color:var(--good)]">الحل:</span> تجريدها في <span class="en">TenantScopeService</span> قابلة لإعادة الاستخدام.</p>
+        </div>
+        <div class="row-line p-4">
+          <p class="text-xs mono mb-1" style="color:#B7D8E0;">actorLogFields(actor) + logTx()</p>
+          <p class="text-sm" style="color:var(--muted);">تكرار توثيق النشاط في كل عملية كتابة بكل خدمة. <span class="text-[color:var(--good)]">الحل:</span> اعتماد نهج قائم على <span class="en">interceptor</span> أو <span class="en">decorator</span>.</p>
+        </div>
+        <div class="p-4">
+          <p class="text-xs mono mb-1" style="color:#B7D8E0;">formatIsoDate → date.toISOString().slice(0, 10)</p>
+          <p class="text-sm" style="color:var(--muted);">في <span class="file-chip">sales.service.ts</span> س٥٤، <span class="file-chip">lib/prisma.ts</span> س٢٤-٢٩، وأماكن أخرى. <span class="text-[color:var(--good)]">الحل:</span> توحيدها في <span class="file-chip">shared/</span>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2.5 COUPLING -->
+    <section id="coupling" class="mb-14">
+      <h2 class="text-xl font-bold mb-1">إدارة الاعتماديات والترابط</h2>
+      <p class="text-sm mb-6" style="color:var(--muted);">٢.٥</p>
+      <div class="card rounded-lg divide-y" style="border-color:var(--line);">
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-crit shrink-0">حرج</span>
+          <p class="text-sm leading-6"><span class="file-chip">cashbox.ts (lib)</span> يستورد كلًا من الـ <span class="en">prisma</span> singleton و<span class="en">ApiError</span> من <span class="en">middleware/</span> — مخالفة على طبقتين.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-crit shrink-0">حرج</span>
+          <p class="text-sm leading-6"><span class="file-chip">requireAuth.ts</span> يستورد الـ <span class="en">prisma</span> singleton مباشرة لاستعلامات قاعدة البيانات — لا يجب على الوسيط (<span class="en">middleware</span>) الوصول للبيانات.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-crit shrink-0">حرج</span>
+          <p class="text-sm leading-6"><span class="file-chip">requireAdmin.ts</span> — نفس المشكلة: استيراد مباشر للـ <span class="en">prisma</span> singleton.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-warn shrink-0">تحذير</span>
+          <p class="text-sm leading-6"><span class="en">TenantAuthGuard</span> يغلّف وسيط <span class="en">requireAuth</span> القديم عبر محوّل — هذا جزء من هجرة قيد التنفيذ لكنه يضيف طبقة تعقيد.</p>
+        </div>
+        <div class="p-4 flex items-start gap-3">
+          <span class="badge badge-warn shrink-0">تحذير</span>
+          <p class="text-sm leading-6"><span class="en">SalesService</span> يستورد ٨ دوال من ٦ ملفات <span class="en">lib/</span> — الوحدة مرتبطة بدوال حرة غير محقونة، ما يصعّب المحاكاة (<span class="en">mock</span>) دون محاكاة الوحدة بأكملها.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2.6 ERRORS -->
+    <section id="errors" class="mb-14">
+      <h2 class="text-xl font-bold mb-1">معالجة الأخطاء</h2>
+      <p class="text-sm mb-6" style="color:var(--muted);">٢.٦</p>
+      <div class="card rounded-lg divide-y" style="border-color:var(--line);">
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-crit shrink-0">حرج</span>
+          <p class="text-sm leading-6"><span class="font-medium">مصدر مزدوج لـ <span class="en">ApiError</span></span> — مُعرَّف في <span class="file-chip">middleware/errorHandler.ts</span> ومُعاد تصديره من <span class="file-chip">common/exceptions/api.exception.ts</span>. بعض الملفات تستورد من الوسيط، وبعضها من <span class="en">common</span>.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-warn shrink-0">تحذير</span>
+          <p class="text-sm leading-6">دالة <span class="en">errorHandler()</span> القديمة لا تزال موجودة — وسيط أخطاء <span class="en">Express</span> في <span class="file-chip">errorHandler.ts</span> أصبح كودًا ميتًا الآن بعد أن أصبح <span class="en">ApiExceptionFilter</span> يتولى كل الأخطاء.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-warn shrink-0">تحذير</span>
+          <p class="text-sm leading-6">غلاف <span class="en">asyncHandler()</span> في <span class="file-chip">errorHandler.ts</span> كود ميت من عصر <span class="en">Express</span>.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-good shrink-0">جيد</span>
+          <p class="text-sm leading-6"><span class="en">throw new Error()</span> في <span class="file-chip">validation.ts</span> — دالة <span class="en">validateDateRange</span> ترمي <span class="en">Error</span> عادية بدل <span class="en">ApiError(400, …)</span>.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-warn shrink-0">تحذير</span>
+          <p class="text-sm leading-6">لا يوجد <span class="en">enum</span> أو <span class="en">union</span> لتصنيف الأخطاء؛ الأكواد نصوص خام مثل <span class="en">'NOT_FOUND'</span>، <span class="en">'UNAUTHORIZED'</span> — يجب أن تكون <span class="en">const enum</span> مُصنَّف.</p>
+        </div>
+        <div class="p-4 flex items-start gap-3">
+          <span class="badge badge-warn shrink-0">تحذير</span>
+          <p class="text-sm leading-6"><span class="en">console.error</span> في كل مكان — <span class="file-chip">api-exception.filter.ts</span> س١٠٠-١٠٤ يستخدم <span class="en">console.error</span> الخام بدل <span class="en">Logger</span> الخاص بـ <span class="en">NestJS</span>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2.7 TYPES -->
+    <section id="types" class="mb-14">
+      <h2 class="text-xl font-bold mb-1">سلامة الأنواع (Type Safety)</h2>
+      <p class="text-sm mb-6" style="color:var(--muted);">٢.٧</p>
+      <div class="card rounded-lg divide-y" style="border-color:var(--line);">
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-good shrink-0">جيد</span>
+          <p class="text-sm leading-6">أنواع <span class="en">any</span> في الوحدات — ملفان فقط يستخدمان <span class="en">: any</span> (DTOs للمساعد، ووحدة تحكم مساعد الإدارة) — نسبة منخفضة جدًا.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-good shrink-0">جيد</span>
+          <p class="text-sm leading-6">استخدام <span class="en">as any</span> — ٤ حالات فقط، ٣ منها في الاختبارات وواحدة في مولّد مهام الوكيل — مقبول.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-warn shrink-0">تحذير</span>
+          <p class="text-sm leading-6">أنواع <span class="en">Prisma</span> تُستخدم مباشرة كاستجابة API — الخدمات تُعيد نتائج استعلامات <span class="en">Prisma</span> الخام دون طبقة تحويل (DTO)، ما يربط عقد الـ API بشكل صارم بمخطط قاعدة البيانات.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-warn shrink-0">تحذير</span>
+          <p class="text-sm leading-6">توسيع الطلب عبر <span class="en">declare global</span> — <span class="file-chip">requireAuth.ts</span> س١٣-٣٦ — تلويث هش لمساحة الأسماء العامة عبر ملفين.</p>
+        </div>
+        <div class="p-4 flex items-start gap-3">
+          <span class="badge badge-good shrink-0">جيد</span>
+          <p class="text-sm leading-6">حزمة <span class="en">@cqerp/contracts</span> — تُولَّد تلقائيًا من مواصفة <span class="en">OpenAPI</span> — مصدر حقيقة سليم.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2.8 TESTING -->
+    <section id="testing" class="mb-14">
+      <h2 class="text-xl font-bold mb-1">الاختبارات</h2>
+      <p class="text-sm mb-6" style="color:var(--muted);">٢.٨</p>
+      <div class="card rounded-lg divide-y" style="border-color:var(--line);">
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-warn shrink-0">تحذير</span>
+          <p class="text-sm leading-6"><span class="font-medium">اختبارات وحدة الخلفية</span> — ١٤ ملف اختبار يغطي مسارات حرجة (الخزنة، التسليم، فواتير الشراء، سجل النشاط). لا توجد اختبارات وحدة على مستوى الخدمة — كلها تكامل/شامل (E2E) عبر <span class="en">supertest</span>.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-crit shrink-0">حرج</span>
+          <p class="text-sm leading-6"><span class="font-medium">اختبارات الواجهة الأمامية</span> — ٣ ملفات اختبار فقط: <span class="en">architecture.test.ts</span>، <span class="en">i18n-completeness.test.ts</span>، <span class="en">setup.ts</span>. لا يوجد أي اختبار للمكوّنات أو الخطافات.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-warn shrink-0">تحذير</span>
+          <p class="text-sm leading-6"><span class="font-medium">هيكل الاختبارات</span> — الاختبارات موجودة في <span class="file-chip">__tests__/</span> (وليست مجاورة للوحدات). يصعب رؤية فجوات التغطية.</p>
+        </div>
+        <div class="p-4 flex items-start gap-3">
+          <span class="badge badge-crit shrink-0">حرج</span>
+          <p class="text-sm leading-6"><span class="font-medium">فئات اختبار مفقودة</span> — لا اختبارات وحدة معزولة للخدمات، ولا اختبارات تحقق DTO، ولا اختبارات للحرّاس (guards)، ولا اختبارات للمستودعات (repositories).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2.9 CONFIG -->
+    <section id="config" class="mb-14">
+      <h2 class="text-xl font-bold mb-1">الإعدادات والبيئة</h2>
+      <p class="text-sm mb-6" style="color:var(--muted);">٢.٩</p>
+      <div class="card rounded-lg divide-y" style="border-color:var(--line);">
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-crit shrink-0">حرج</span>
+          <p class="text-sm leading-6">تحميل الإعدادات في <span class="file-chip">lib/prisma.ts</span> — س٦-١١ — استدعاء <span class="en">dotenv.config()</span> عند استيراد الوحدة داخل ملف مكتبة، وليس في مرحلة الإقلاع (<span class="en">bootstrap</span>).</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-warn shrink-0">تحذير</span>
+          <p class="text-sm leading-6">أرقام سحرية (<span class="en">magic numbers</span>) — حدود معدل الطلبات مثبّتة في <span class="file-chip">api-rate-limit.guard.ts</span> س٦١-٧٩: <span class="en">30, 10, 20, 200</span> — يجب أن تكون قابلة للإعداد.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-good shrink-0">جيد</span>
+          <p class="text-sm leading-6"><span class="en">CONSTANTS</span> في <span class="file-chip">validation.ts</span> — ثوابت مركزية جيدة، لكن ٥ قيم فقط؛ توجد أرقام سحرية أخرى كثيرة في الخدمات.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-warn shrink-0">تحذير</span>
+          <p class="text-sm leading-6">نصوص عربية مثبَّتة — <span class="file-chip">cashbox.ts</span> س٢٩-٣٤ — أسماء افتراضية مثل "خزنة الدولار" مثبّتة في الكود، يجب أن تستخدم نظام <span class="en">i18n</span>.</p>
+        </div>
+        <div class="p-4 flex items-start gap-3">
+          <span class="badge badge-warn shrink-0">تحذير</span>
+          <p class="text-sm leading-6">أسماء الكوكيز — <span class="en">'abu_jollya_shop_token'</span> و<span class="en">'abu_jollya_admin_token'</span> — بقايا اسم مشروع قديم مثبّتة داخل مكتبة المصادقة.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2.10 COMMENTS -->
+    <section id="comments" class="mb-14">
+      <h2 class="text-xl font-bold mb-1">التوثيق والتعليقات</h2>
+      <p class="text-sm mb-6" style="color:var(--muted);">٢.١٠</p>
+      <div class="card rounded-lg divide-y" style="border-color:var(--line);">
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-good shrink-0">جيد</span>
+          <p class="text-sm leading-6">التعليقات الداخلية — منطق العمل الحرج موثّق جيدًا بـ <span class="en">JSDoc</span> (مثل ترويسة <span class="file-chip">inventoryStockService.ts</span> وملاحظات التزامن في <span class="file-chip">cashbox.ts</span>).</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-good shrink-0">جيد</span>
+          <p class="text-sm leading-6">لا توجد أي تعليقات <span class="en">TODO</span> — نظيف تمامًا.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-warn shrink-0">تحذير</span>
+          <p class="text-sm leading-6">كود ميت — دالة <span class="en">errorHandler()</span>، و<span class="en">asyncHandler()</span>، ووحدة <span class="en">PrismaModule</span> (في <span class="en">infrastructure</span>) كلها كود قديم ميت.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-good shrink-0">جيد</span>
+          <p class="text-sm leading-6">تعليقات الهجرة — <span class="en">PrismaService</span> يحتوي خطة هجرة واضحة موثّقة في <span class="en">JSDoc</span> الخاص به.</p>
+        </div>
+        <div class="p-4 flex items-start gap-3">
+          <span class="badge badge-warn shrink-0">تحذير</span>
+          <p class="text-sm leading-6">توثيق الـ API — <span class="en">Swagger</span> يولَّد تلقائيًا من الـ <span class="en">decorators</span>، لكن الـ DTOs تفتقر لأوصاف <span class="en">@ApiProperty()</span>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2.11 SECURITY -->
+    <section id="security" class="mb-14">
+      <h2 class="text-xl font-bold mb-1">الأمان</h2>
+      <p class="text-sm mb-6" style="color:var(--muted);">٢.١١</p>
+      <div class="card rounded-lg divide-y" style="border-color:var(--line);">
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-warn shrink-0">تحذير</span>
+          <p class="text-sm leading-6">محدِّد معدل الطلبات في الذاكرة — <span class="file-chip">api-rate-limit.guard.ts</span> يستخدم <span class="en">Map</span> محلي للعملية — لا يتوسّع عبر عدة نسخ (<span class="en">instances</span>).</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-good shrink-0">جيد</span>
+          <p class="text-sm leading-6">إعداد <span class="en">JWT</span> — يفرض <span class="en">HS256</span> فقط بشكل صحيح، يرفض القيم النموذجية في الإنتاج، ويستخدم عشوائية عشوائية لكل عملية في بيئة التطوير.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-warn shrink-0">تحذير</span>
+          <p class="text-sm leading-6">تغطية حراس المصادقة — كل وحدات التحكم تستخدم <span class="en">TenantAuthGuard</span> أو <span class="en">AdminAuthGuard</span>، لكن التفعيل اختياري لكل وحدة تحكم وليس عامًا — وحدة جديدة قد تنساه.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-good shrink-0">جيد</span>
+          <p class="text-sm leading-6">التحقق من المدخلات — <span class="en">I18nValidationPipe</span> بخيار <span class="en">whitelist: true</span> مطبّق عالميًا. الـ DTOs تستخدم <span class="en">class-validator</span>.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-good shrink-0">جيد</span>
+          <p class="text-sm leading-6">أمان <span class="en">Docker</span> — يعمل بمستخدم غير جذري (<span class="en">non-root</span>)، وفحص الصحة (<span class="en">health check</span>) مُعدّ.</p>
+        </div>
+        <div class="p-4 flex items-start gap-3">
+          <span class="badge badge-good shrink-0">جيد</span>
+          <p class="text-sm leading-6"><span class="en">Helmet</span> مُعدّ — إدراك لـ <span class="en">HSTS</span> و<span class="en">CSP</span>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2.12 PERF -->
+    <section id="perf" class="mb-16">
+      <h2 class="text-xl font-bold mb-1">الأداء وقابلية التوسع</h2>
+      <p class="text-sm mb-6" style="color:var(--muted);">٢.١٢</p>
+      <div class="card rounded-lg divide-y" style="border-color:var(--line);">
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-warn shrink-0">تحذير</span>
+          <p class="text-sm leading-6">خطر <span class="en">N+1</span> في التضمينات (<span class="en">includes</span>) — <span class="en">SalesRepository.findPage()</span> يضمّن <span class="en">items → product → category</span> لكل عملية بيع في الصفحة. يجب استخدام <span class="en">select</span> لواجهات القوائم.</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-warn shrink-0">تحذير</span>
+          <p class="text-sm leading-6"><span class="en">requireAuth</span> يستعلم في كل طلب — ٢-٤ استعلامات قاعدة بيانات لكل طلب مُصادَق عليه (المتجر، الموظف، الجلسة، الصلاحيات). بلا تخزين مؤقت (<span class="en">caching</span>).</p>
+        </div>
+        <div class="row-line p-4 flex items-start gap-3">
+          <span class="badge badge-warn shrink-0">تحذير</span>
+          <p class="text-sm leading-6">إرجاع الكيانات الكاملة — الخدمات تُعيد نتائج <span class="en">Prisma</span> كاملة؛ لا يوجد إسقاط (<span class="en">projection</span>) أو تحسين <span class="en">select</span> لواجهات القوائم.</p>
+        </div>
+        <div class="p-4 flex items-start gap-3">
+          <span class="badge badge-good shrink-0">جيد</span>
+          <p class="text-sm leading-6">تقليم محدِّد معدل الطلبات — يُقلَّم عند ٥٠٠٠ عنصر — مقبول لنسخة واحدة (<span class="en">single instance</span>).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ROADMAP -->
+    <section id="roadmap" class="mb-16">
+      <h2 class="text-xl font-bold mb-1">خارطة طريق إعادة الهيكلة</h2>
+      <p class="text-sm mb-8" style="color:var(--muted);">الجزء الثالث — أربع مراحل متتابعة</p>
+
+      <div class="relative border-r pr-6" style="border-color:var(--line);">
+
+        <!-- Phase 1 -->
+        <div class="relative mb-10">
+          <div class="absolute -right-[31px] top-0 w-3.5 h-3.5 rounded-full" style="background:var(--good); box-shadow:0 0 0 4px var(--bg);"></div>
+          <div class="flex items-baseline gap-3 mb-3">
+            <h3 class="font-bold text-base">المرحلة ١ — إصلاحات سريعة</h3>
+            <span class="text-xs mono" style="color:var(--muted-2);">1–2 days</span>
+          </div>
+          <ul class="space-y-2 text-sm" style="color:var(--muted);">
+            <li class="flex gap-2"><span style="color:var(--good)">▸</span>نقل كلاس <span class="en">ApiError</span> من <span class="file-chip">middleware/errorHandler.ts</span> إلى <span class="file-chip">common/exceptions/api.exception.ts</span>، وتحديث ٦ ملفات مستوردة، وحذف <span class="en">errorHandler()</span> و<span class="en">asyncHandler()</span> الميتة.</li>
+            <li class="flex gap-2"><span style="color:var(--good)">▸</span>حذف وحدة <span class="file-chip">infrastructure/prisma/</span> وإزالة استيراد <span class="en">PrismaModule</span> من <span class="file-chip">app.module.ts</span>.</li>
+            <li class="flex gap-2"><span style="color:var(--good)">▸</span>استخراج أداة ترقيم الصفحات: إنشاء <span class="file-chip">common/utils/pagination.ts</span> بدالة <span class="en">buildPaginatedResponse()</span>.</li>
+            <li class="flex gap-2"><span style="color:var(--good)">▸</span>إعادة تسمية <span class="file-chip">modules/inventory/</span> إلى <span class="file-chip">modules/stock-ledger/</span>.</li>
+            <li class="flex gap-2"><span style="color:var(--good)">▸</span>استبدال <span class="en">console.error</span> بـ <span class="en">Logger</span> الخاص بـ <span class="en">NestJS</span> في <span class="en">ApiExceptionFilter</span>.</li>
+            <li class="flex gap-2"><span style="color:var(--good)">▸</span>توحيد <span class="en">formatIsoDate</span> في <span class="en">@cqerp/shared</span> ونقل <span class="en">CONSTANTS</span> إليها.</li>
+          </ul>
+        </div>
+
+        <!-- Phase 2 -->
+        <div class="relative mb-10">
+          <div class="absolute -right-[31px] top-0 w-3.5 h-3.5 rounded-full" style="background:var(--warn); box-shadow:0 0 0 4px var(--bg);"></div>
+          <div class="flex items-baseline gap-3 mb-3">
+            <h3 class="font-bold text-base">المرحلة ٢ — هيكلية</h3>
+            <span class="text-xs mono" style="color:var(--muted-2);">1 week</span>
+          </div>
+          <ul class="space-y-2 text-sm" style="color:var(--muted);">
+            <li class="flex gap-2"><span style="color:var(--warn)">▸</span>هجرة وسيط المصادقة إلى حرّاس <span class="en">NestJS</span> حقيقية: تحويل <span class="en">requireAuth.ts</span> إلى <span class="en">TenantAuthGuard</span> يستخدم <span class="en">PrismaService</span> عبر DI، وتحويل <span class="en">requireAdmin.ts</span> إلى <span class="en">AdminAuthGuard</span>، وحذف محوّل <span class="en">legacy-middleware.ts</span> ومجلد <span class="en">middleware/</span> بالكامل.</li>
+            <li class="flex gap-2"><span style="color:var(--warn)">▸</span>تقسيم الخدمات الضخمة: <span class="en">cashboxes.service.ts</span>، <span class="en">sales.service.ts</span>، <span class="en">team.service.ts</span> كما هو موضح أعلاه.</li>
+            <li class="flex gap-2"><span style="color:var(--warn)">▸</span>تحويل ملفات <span class="en">lib/</span> الحرجة إلى خدمات <span class="en">NestJS</span> قابلة للحقن (<span class="en">cashbox.ts</span>، <span class="en">inventoryStockService.ts</span>، <span class="en">cashboxHandover.ts</span>) مع الإبقاء على استقبال <span class="en">PrismaTransactionClient</span> كمعامل تابع.</li>
+            <li class="flex gap-2"><span style="color:var(--warn)">▸</span>الواجهة الأمامية: تقسيم <span class="en">AppRouter.tsx</span> إلى <span class="en">admin.routes.tsx</span>، <span class="en">tenant.routes.tsx</span>، <span class="en">public.routes.tsx</span>.</li>
+          </ul>
+        </div>
+
+        <!-- Phase 3 -->
+        <div class="relative mb-10">
+          <div class="absolute -right-[31px] top-0 w-3.5 h-3.5 rounded-full" style="background:var(--accent); box-shadow:0 0 0 4px var(--bg);"></div>
+          <div class="flex items-baseline gap-3 mb-3">
+            <h3 class="font-bold text-base">المرحلة ٣ — البنية المعمارية</h3>
+            <span class="text-xs mono" style="color:var(--muted-2);">2–4 weeks</span>
+          </div>
+          <ul class="space-y-2 text-sm" style="color:var(--muted);">
+            <li class="flex gap-2"><span style="color:var(--accent)">▸</span>إكمال هجرة الـ <span class="en">Prisma</span> singleton: تحويل كل ملفات <span class="en">lib/</span> من استيراد <span class="en">prisma</span> إلى استقبال <span class="en">PrismaService</span> عبر حقن المُنشئ، وحذف <span class="file-chip">lib/prisma.ts</span> نهائيًا (منطق <span class="en">$extends</span> ينتقل إلى <span class="en">PrismaService</span>).</li>
+            <li class="flex gap-2"><span style="color:var(--accent)">▸</span>إدخال طبقة نطاق عمل (<span class="en">domain/</span>) جديدة تضم خدمات نطاق نقية لكل من <span class="en">cashbox</span>، <span class="en">inventory</span>، <span class="en">sales</span>، و<span class="en">shared</span>.</li>
+            <li class="flex gap-2"><span style="color:var(--accent)">▸</span>ترسيخ <span class="en">enum</span> مُصنَّف لأكواد الأخطاء بدل النصوص الخام.</li>
+            <li class="flex gap-2"><span style="color:var(--accent)">▸</span>إضافة طبقة تحويل DTO: دوال <span class="en">toDto()</span> لاستجابات API بدل إرجاع أنواع <span class="en">Prisma</span> الخام.</li>
+            <li class="flex gap-2"><span style="color:var(--accent)">▸</span>الواجهة الأمامية: إنشاء خطافات API خاصة بكل ميزة داخل <span class="file-chip">features/&lt;name&gt;/api/</span>.</li>
+            <li class="flex gap-2"><span style="color:var(--accent)">▸</span>تطبيق حارس المصادقة بشكل عام بدل الاختياري لكل وحدة تحكم، مع <span class="en">@Public()</span> للاستثناء.</li>
+          </ul>
+        </div>
+
+        <!-- Phase 4 -->
+        <div class="relative">
+          <div class="absolute -right-[31px] top-0 w-3.5 h-3.5 rounded-full" style="background:var(--muted-2); box-shadow:0 0 0 4px var(--bg);"></div>
+          <div class="flex items-baseline gap-3 mb-3">
+            <h3 class="font-bold text-base">المرحلة ٤ — تلميع مستمر</h3>
+            <span class="text-xs mono" style="color:var(--muted-2);">ongoing</span>
+          </div>
+          <ul class="space-y-2 text-sm" style="color:var(--muted);">
+            <li class="flex gap-2"><span style="color:var(--muted-2)">▸</span>حملة اختبارات: إضافة اختبارات وحدة لكل خدمة (بمحاكاة المستودع)، اختبارات للحرّاس، اختبارات تحقق DTO، واختبارات مكوّنات بـ <span class="en">React Testing Library</span>. الهدف: تغطية ٧٠٪ من منطق العمل.</li>
+            <li class="flex gap-2"><span style="color:var(--muted-2)">▸</span>استبدال محدِّد معدل الطلبات في الذاكرة بحل مدعوم بـ <span class="en">Redis</span> للنشر متعدد النسخ.</li>
+            <li class="flex gap-2"><span style="color:var(--muted-2)">▸</span>إضافة أوصاف <span class="en">@ApiProperty()</span> في <span class="en">Swagger</span> لكل الـ DTOs.</li>
+            <li class="flex gap-2"><span style="color:var(--muted-2)">▸</span>ترجمة النصوص العربية المثبَّتة في <span class="file-chip">lib/cashbox.ts</span> إلى نظام <span class="en">i18n</span>.</li>
+            <li class="flex gap-2"><span style="color:var(--muted-2)">▸</span>تحسين استعلامات القوائم بإسقاطات <span class="en">select</span> بدل <span class="en">include</span> الكامل.</li>
+            <li class="flex gap-2"><span style="color:var(--muted-2)">▸</span>إضافة تخزين مؤقت على مستوى الطلب لاستعلامات <span class="en">requireAuth</span>.</li>
+            <li class="flex gap-2"><span style="color:var(--muted-2)">▸</span>نقل ملفات البذر: <span class="file-chip">lib/ensureDefault*.ts</span> → <span class="file-chip">database/bootstrap/</span>.</li>
+            <li class="flex gap-2"><span style="color:var(--muted-2)">▸</span>بعد المرحلة ٣، يجب أن يحتوي <span class="file-chip">lib/</span> فقط على دوال أدوات نقية (بلا وصول لقاعدة بيانات، بلا منطق عمل).</li>
+          </ul>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- TARGET ARCH -->
+    <section id="target" class="mb-16">
+      <h2 class="text-xl font-bold mb-1">البنية المستهدفة</h2>
+      <p class="text-sm mb-8" style="color:var(--muted);">الجزء الرابع</p>
+
+      <h3 class="text-sm font-semibold mb-3">هيكل الخلفية المستهدف</h3>
+      <div class="code-block rounded-lg p-4 mb-8">apps/api/src/
+├── main.ts
+├── bootstrap.ts
+├── app.module.ts
+│
+├── common/                          ← Cross-cutting concerns
+│   ├── decorators/                  (request-context, public-route)
+│   ├── exceptions/                  (ApiError, error codes)
+│   ├── filters/                     (ApiExceptionFilter)
+│   ├── guards/                      (TenantAuthGuard, AdminAuthGuard, RateLimitGuard, SectionAccessGuard)
+│   ├── interceptors/                (TransformInterceptor, LoggingInterceptor)
+│   ├── i18n/                        (ApiI18nService, language resolver)
+│   └── utils/                       (pagination, date-range, cashbox-actor)
+│
+├── database/                        ← Single database layer
+│   ├── database.module.ts
+│   ├── prisma.service.ts            (single PrismaClient instance with extensions)
+│   └── bootstrap/                   (ensureDefault* functions, seed helpers)
+│
+├── domain/                          ← Pure domain services (injectable, receive tx)
+│   ├── cashbox/
+│   │   ├── cashbox-movement.service.ts
+│   │   ├── cashbox-hierarchy.service.ts
+│   │   └── cashbox-handover.service.ts
+│   ├── inventory/
+│   │   ├── stock-delta.service.ts
+│   │   └── inventory-transfer.service.ts
+│   ├── finance/
+│   │   ├── exchange-rate.service.ts
+│   │   └── purchase-invoice.service.ts
+│   ├── sales/
+│   │   └── sale-line-allocation.service.ts
+│   └── shared/
+│       ├── activity-log.service.ts
+│       └── admin-notifications.service.ts
+│
+├── modules/                         ← Application layer (controller → service → repository)
+│   ├── auth/
+│   │   ├── auth.module.ts
+│   │   ├── auth.controller.ts
+│   │   ├── auth.service.ts
+│   │   ├── auth.repository.ts
+│   │   ├── guards/
+│   │   │   ├── tenant-auth.guard.ts  (native, no legacy wrapper)
+│   │   │   ├── admin-auth.guard.ts
+│   │   │   └── section-access.guard.ts
+│   │   └── dto/
+│   ├── sales/
+│   │   ├── sales.module.ts
+│   │   ├── sales.controller.ts
+│   │   ├── services/
+│   │   │   ├── sale-crud.service.ts
+│   │   │   ├── sale-payment.service.ts
+│   │   │   ├── sale-return.service.ts
+│   │   │   └── sale-report.service.ts
+│   │   ├── sales.repository.ts
+│   │   └── dto/
+│   ├── cashboxes/                   ← Same split pattern
+│   ├── inventories/                 ← Renamed: warehouses
+│   ├── stock-ledger/                ← Renamed from inventory/
+│   └── ... (other 28 modules)
+│
+├── lib/                             ← ONLY pure utility functions (no DB, no DI)
+│   ├── validation.ts
+│   ├── spoken-numbers.ts
+│   ├── receipt-code.ts
+│   └── ...
+│
+├── i18n/
+├── generated/
+└── openapi/</div>
+
+      <h3 class="text-sm font-semibold mb-3">هيكل الواجهة الأمامية المستهدف</h3>
+      <div class="code-block rounded-lg p-4 mb-10">apps/web/src/
+├── app/
+│   ├── App.tsx
+│   ├── main.tsx
+│   ├── layouts/
+│   ├── providers/
+│   └── router/
+│       ├── AppRouter.tsx             (thin orchestrator)
+│       ├── admin.routes.tsx
+│       ├── tenant.routes.tsx
+│       ├── public.routes.tsx
+│       └── route-paths.ts
+│
+├── features/                        ← Each feature is self-contained
+│   ├── sales/
+│   │   ├── api/                     ← Feature-specific query hooks
+│   │   │   ├── use-sales.ts
+│   │   │   └── use-create-sale.ts
+│   │   ├── components/
+│   │   ├── pages/
+│   │   └── index.ts
+│   └── ...
+│
+├── shared/
+│   ├── api/                         ← Generated client (gitignored, not 138KB committed)
+│   ├── components/
+│   ├── hooks/                       ← Shared hooks
+│   ├── lib/
+│   ├── types/
+│   └── ui/
+│
+└── widgets/</div>
+
+      <h3 class="text-sm font-semibold mb-3">اصطلاحات التسمية الواجب اعتمادها</h3>
+      <div class="card rounded-lg divide-y mb-10" style="border-color:var(--line);">
+        <div class="row-line p-3 flex justify-between items-center gap-4"><span class="text-sm" style="color:var(--muted)">ملفات (الخلفية)</span><span class="file-chip">kebab-case</span><span class="text-xs mono" style="color:var(--muted-2)">cashbox-movement.service.ts</span></div>
+        <div class="row-line p-3 flex justify-between items-center gap-4"><span class="text-sm" style="color:var(--muted)">ملفات مكوّنات الواجهة</span><span class="file-chip">PascalCase</span><span class="text-xs mono" style="color:var(--muted-2)">SalesPage.tsx</span></div>
+        <div class="row-line p-3 flex justify-between items-center gap-4"><span class="text-sm" style="color:var(--muted)">ملفات أدوات الواجهة</span><span class="file-chip">kebab-case</span><span class="text-xs mono" style="color:var(--muted-2)">error-messages.ts</span></div>
+        <div class="row-line p-3 flex justify-between items-center gap-4"><span class="text-sm" style="color:var(--muted)">الكلاسات</span><span class="file-chip">PascalCase</span><span class="text-xs mono" style="color:var(--muted-2)">SalesService</span></div>
+        <div class="row-line p-3 flex justify-between items-center gap-4"><span class="text-sm" style="color:var(--muted)">الواجهات (Interfaces)</span><span class="file-chip">PascalCase (no I prefix)</span><span class="text-xs mono" style="color:var(--muted-2)">ActorContext</span></div>
+        <div class="row-line p-3 flex justify-between items-center gap-4"><span class="text-sm" style="color:var(--muted)">مجلدات الوحدات</span><span class="file-chip">kebab-case, plural</span><span class="text-xs mono" style="color:var(--muted-2)">cashboxes/, products/</span></div>
+        <div class="row-line p-3 flex justify-between items-center gap-4"><span class="text-sm" style="color:var(--muted)">مجلدات ميزات الواجهة</span><span class="file-chip">kebab-case</span><span class="text-xs mono" style="color:var(--muted-2)">cashboxes/ not cashbox/</span></div>
+        <div class="row-line p-3 flex justify-between items-center gap-4"><span class="text-sm" style="color:var(--muted)">الثوابت</span><span class="file-chip">UPPER_SNAKE_CASE</span><span class="text-xs mono" style="color:var(--muted-2)">MAX_PAGE_SIZE</span></div>
+        <div class="p-3 flex justify-between items-center gap-4"><span class="text-sm" style="color:var(--muted)">أكواد الأخطاء</span><span class="file-chip">UPPER_SNAKE_CASE</span><span class="text-xs mono" style="color:var(--muted-2)">INSUFFICIENT_CASHBOX_BALANCE</span></div>
+      </div>
+
+      <h3 class="text-sm font-semibold mb-3">أنماط معمارية يجب تطبيقها</h3>
+      <div class="card rounded-lg divide-y" style="border-color:var(--line);">
+        <div class="row-line p-4 flex items-start gap-3"><span class="badge badge-good shrink-0">مطبَّق</span><p class="text-sm leading-6"><span class="font-medium">نمط المستودع (<span class="en">Repository Pattern</span>)</span> — مطبَّق بالفعل. الإبقاء عليه كما هو.</p></div>
+        <div class="row-line p-4 flex items-start gap-3"><span class="badge badge-neutral shrink-0">مطلوب</span><p class="text-sm leading-6"><span class="font-medium">خدمات النطاق (<span class="en">Domain Services</span>)</span> — استخراج منطق العمل من <span class="en">lib/</span> إلى خدمات نطاق قابلة للحقن.</p></div>
+        <div class="row-line p-4 flex items-start gap-3"><span class="badge badge-neutral shrink-0">مطلوب</span><p class="text-sm leading-6"><span class="font-medium">نمط حالة الاستخدام (<span class="en">Use Case Pattern</span>)</span> — للعمليات المعقدة (مثل <span class="en">CreateSaleUseCase</span>) التي تُنسّق بين عدة خدمات نطاق.</p></div>
+        <div class="row-line p-4 flex items-start gap-3"><span class="badge badge-neutral shrink-0">مطلوب</span><p class="text-sm leading-6"><span class="font-medium">تحويل استجابة DTO</span> — إضافة طبقة <span class="en">toDto()</span> بين نتائج <span class="en">Prisma</span> واستجابات API.</p></div>
+        <div class="row-line p-4 flex items-start gap-3"><span class="badge badge-neutral shrink-0">مطلوب</span><p class="text-sm leading-6"><span class="font-medium">حارس مصادقة عام (<span class="en">Global Auth Guard</span>)</span> — تطبيق المصادقة عالميًا مع <span class="en">@Public()</span> للاستثناء.</p></div>
+        <div class="p-4 flex items-start gap-3"><span class="badge badge-neutral shrink-0">مطلوب</span><p class="text-sm leading-6"><span class="font-medium">خطافات استعلام محدَّدة النطاق</span> — الواجهة الأمامية: تجميع خطافات <span class="en">TanStack Query</span> مع الميزات.</p></div>
+      </div>
+    </section>
+
+
+
+  </main>
+</div>
+
+<script>
+  const links = document.querySelectorAll('.navlink');
+  const sections = Array.from(links).map(l => document.querySelector(l.getAttribute('href')));
+  const obs = new IntersectionObserver((entries)=>{
+    entries.forEach(e=>{
+      if(e.isIntersecting){
+        links.forEach(l=>l.classList.remove('active'));
+        const link = document.querySelector('.navlink[href="#'+e.target.id+'"]');
+        if(link) link.classList.add('active');
+      }
+    });
+  }, {rootMargin:'-15% 0px -75% 0px'});
+  sections.forEach(s=> s && obs.observe(s));
+</script>
+
+</body>
+</html>
